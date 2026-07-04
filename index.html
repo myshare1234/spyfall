@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>誰是臥底</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --accent: #f59e0b;
+            --bg: #eff6ff;
+            --card-back: #1e293b;
+        }
+        body { 
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; 
+            background-color: var(--bg); 
+            display: flex; 
+            justify-content: center; 
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .container { 
+            background: white; 
+            padding: 2rem; 
+            border-radius: 1.5rem; 
+            box-shadow: 0 20px 25px -5px rgba(0,0,0,0.1); 
+            width: 90%; 
+            max-width: 450px; 
+            text-align: center; 
+        }
+        h1 { color: #1e3a8a; font-size: 1.8rem; margin-bottom: 1rem; }
+        .setup, .game-area, .result-area { display: none; }
+        .active { display: block; }
+        
+        input[type="number"] { 
+            width: 60px; 
+            padding: 10px; 
+            font-size: 1.2rem; 
+            border: 2px solid #ddd; 
+            border-radius: 8px;
+            text-align: center;
+        }
+        button { 
+            padding: 12px 24px; 
+            font-size: 1.1rem; 
+            background: var(--primary); 
+            color: white; 
+            border: none; 
+            border-radius: 50px; 
+            cursor: pointer; 
+            transition: transform 0.2s;
+            margin-top: 15px;
+        }
+        button:active { transform: scale(0.95); }
+        
+        /* 卡片樣式 */
+        .card { 
+            background: var(--card-back); 
+            color: white; 
+            height: 220px; 
+            display: flex; 
+            align-items: center; 
+            justify-content: center; 
+            font-size: 2rem; 
+            font-weight: bold;
+            border-radius: 1rem; 
+            cursor: pointer; 
+            margin: 20px 0; 
+            box-shadow: 0 10px 15px rgba(0,0,0,0.2);
+            transition: background 0.3s, color 0.3s;
+        }
+        .card.flipped {
+            background: #fff;
+            color: #1e293b;
+            border: 4px solid var(--accent);
+        }
+        
+        .info { color: #4b5563; font-size: 1.1rem; margin-bottom: 5px; }
+        .hint { font-size: 0.9rem; color: #9ca3af; }
+        
+        .result-list { 
+            text-align: left; 
+            background: #f1f5f9; 
+            padding: 20px; 
+            border-radius: 12px; 
+            margin: 15px 0;
+            line-height: 1.8;
+        }
+        .spy-name { color: #dc2626; font-weight: bold; }
+        .result-item {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+        }
+        .answer {
+            visibility: hidden;
+            margin-left: 10px;
+            font-weight: bold;
+            color: #1e3a8a;
+            /* 加入淡入效果 */
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out, visibility 0.5s ease-in-out;
+        }
+        .answer.visible {
+            visibility: visible;
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🕵️ 誰是臥底 <br><span style="font-size: 1rem; color: #6366f1;"></span></h1>
+
+    <!-- 1. 設定畫面 -->
+    <div id="setup-screen" class="setup active">
+        <p class="info">請輸入人數</p>
+        <input type="number" id="player-count" value="4" min="3" max="10">
+        <p class="hint">建議 4-6 人最好玩</p>
+        <button onclick="startGame()">開始遊戲</button>
+    </div>
+
+    <!-- 2. 遊戲中：看牌畫面 -->
+    <div id="game-screen" class="game-area">
+        <p id="player-indicator" class="info" style="font-weight: bold; color: #1e40af;"></p>
+        <div id="card" class="card" onclick="toggleCard()">點擊翻開</div>
+        <p id="instruction" class="info">點一下看詞語</p>
+        <p class="hint">注意：看完記得再點一下「蓋牌」喔！</p>
+    </div>
+
+    <!-- 3. 結算畫面 -->
+    <div id="result-area" class="result-area">
+        <h3>📢 遊戲結束！</h3>
+        <p class="info">大家講完話後，再來看誰是臥底</p>
+        <div id="result-content" class="result-list"></div>
+        <button onclick="resetGame()" style="background: #10b981;">下一局</button>
+    </div>
+</div>
+
+<script>
+    // 國小二年級詞庫：簡單、具體、生活化
+    const words = [
+        ["老虎", "獅子"], ["大象", "河馬"], ["兔子", "袋鼠"], ["貓咪", "小狗"],
+        ["公雞", "鴨子"], ["松鼠", "老鼠"], ["猴子", "猩猩"], ["長頸鹿", "斑馬"],
+        ["西瓜", "哈密瓜"], ["香蕉", "玉米"], ["蘋果", "櫻桃"], ["草莓", "番茄"],
+        ["牛奶", "豆漿"], ["麵包", "蛋糕"], ["冰淇淋", "棒棒冰"], ["漢堡", "三明治"],
+        ["餅乾", "糖果"], ["鉛筆", "原子筆"], ["橡皮擦", "修正帶"], ["書包", "手提袋"],
+        ["尺", "三角板"], ["彩色筆", "蠟筆"], ["雨傘", "雨衣"], ["牙刷", "牙膏"],
+        ["捷運", "火車"], ["腳踏車", "摩托車"], ["飛機", "直升機"], ["公車", "計程車"],
+        ["太陽", "月亮"], ["星星", "螢火蟲"], ["下雨", "颳風"], ["森林", "草地"]
+    ];
+
+    let players = [];
+    let currentPlayer = 0;
+    let isShowing = false;
+    let spyIndex = -1;
+
+    function showScreen(id) {
+        document.querySelectorAll('.setup, .game-area, .result-area').forEach(s => s.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+    }
+
+    function startGame() {
+        const count = parseInt(document.getElementById('player-count').value);
+        if (count < 3) {
+            alert("最少要 3 個人喔！");
+            return;
+        }
+
+        // 隨機選題
+        const wordPair = words[Math.floor(Math.random() * words.length)];
+        const shufflePair = [...wordPair].sort(() => Math.random() - 0.5);
+        const normalWord = shufflePair[0];
+        const spyWord = shufflePair[1];
+
+        // 決定臥底
+        spyIndex = Math.floor(Math.random() * count);
+        
+        players = [];
+        for (let i = 0; i < count; i++) {
+            players.push(i === spyIndex ? spyWord : normalWord);
+        }
+
+        currentPlayer = 0;
+        isShowing = false;
+        resetCardUI();
+        showScreen('game-screen');
+        updateIndicator();
+    }
+
+    function updateIndicator() {
+        document.getElementById('player-indicator').innerText = `請第 ${currentPlayer + 1} 位同學來`;
+        document.getElementById('instruction').innerText = "點一下看詞語";
+    }
+
+    function toggleCard() {
+        const card = document.getElementById('card');
+        const instruction = document.getElementById('instruction');
+
+        if (!isShowing) {
+            // 翻開
+            card.innerText = players[currentPlayer];
+            card.classList.add('flipped');
+            instruction.innerText = "記住了嗎？再點一下蓋起來";
+            isShowing = true;
+        } else {
+            // 蓋牌並換人
+            card.innerText = "點擊翻開";
+            card.classList.remove('flipped');
+            isShowing = false;
+            
+            currentPlayer++;
+            if (currentPlayer < players.length) {
+                updateIndicator();
+            } else {
+                finishDealing();
+            }
+        }
+    }
+
+    function resetCardUI() {
+        const card = document.getElementById('card');
+        card.innerText = "點擊翻開";
+        card.classList.remove('flipped');
+    }
+
+    function finishDealing() {
+        showScreen('result-area');
+        const list = document.getElementById('result-content');
+        let html = "";
+        for(let i=0; i<players.length; i++) {
+            const isSpy = (i === spyIndex);
+            // 修改結算畫面 HTML 結構
+            html += `<div class="result-item">
+                        👦 同學 ${i+1}：
+                        <span id="q-${i}">？</span> 
+                        <span class="answer" id="res-${i}">${players[i]} ${isSpy ? ' (臥底😈)' : ''}</span>
+                        <button onclick="revealAnswer(${i})" style="padding:2px 8px; font-size:0.8rem; margin:0; margin-left: 10px; background: #6b7280;">看答案</button>
+                    </div>`;
+        }
+        list.innerHTML = html;
+    }
+
+    // 新增：Reveal Answer 函數，加入動畫效果
+    function revealAnswer(index) {
+        const questionMark = document.getElementById(`q-${index}`);
+        const answerSpan = document.getElementById(`res-${index}`);
+        questionMark.style.display = 'none'; // 隱藏問號
+        answerSpan.classList.add('visible'); // 顯示答案 (淡入效果)
+    }
+
+    function resetGame() {
+        showScreen('setup-screen');
+    }
+</script>
+
+</body>
+</html>
